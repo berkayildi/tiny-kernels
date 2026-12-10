@@ -29,7 +29,7 @@
 | Path                       | Content                                         |
 | -------------------------- | ----------------------------------------------- |
 | `src/tiny_kernels/triton/` | Triton kernels and their Python wrappers        |
-| `csrc/`                    | CUDA kernels and the PyTorch C++ extension      |
+| `src/tiny_kernels/csrc/`   | CUDA kernels and the PyTorch C++ extension      |
 | `mlir/`                    | MLIR dialect sample and the fusion pass         |
 | `bench/`                   | Benchmark scripts against PyTorch               |
 | `tests/`                   | Tests that compare each kernel to PyTorch       |
