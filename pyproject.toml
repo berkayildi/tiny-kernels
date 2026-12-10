@@ -1,0 +1,25 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tiny-kernels"
+version = "0.0.0"
+description = "GPU kernels in CUDA and Triton, benchmarked against PyTorch"
+authors = [{ name = "Berkay Yildirim" }]
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = [
+    "torch>=2.4",
+    "triton>=3.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "ruff>=0.6", "ninja>=1.11"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tiny_kernels"]
+
+[tool.ruff]
+line-length = 100
