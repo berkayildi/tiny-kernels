@@ -14,7 +14,7 @@ def _ext():
 
     return load(
         name="tiny_kernels_cuda",
-        sources=[str(CSRC / f) for f in ("bindings.cpp", "softmax.cu", "layernorm.cu")],
+        sources=[str(CSRC / f) for f in ("bindings.cpp", "softmax.cu", "layernorm.cu", "matmul.cu")],
         extra_cuda_cflags=["-O3", "--use_fast_math"],
     )
 
@@ -32,3 +32,8 @@ def layer_norm(
 ) -> torch.Tensor:
     """Return LayerNorm of x over its last dimension."""
     return _ext().layer_norm(x, weight, bias, eps)
+
+
+def matmul(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
+    """Return a @ b for 2-D a and b."""
+    return _ext().matmul(a, b)
