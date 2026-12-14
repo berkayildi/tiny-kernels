@@ -14,7 +14,7 @@ def _ext():
 
     return load(
         name="tiny_kernels_cuda",
-        sources=[str(CSRC / "softmax.cu")],
+        sources=[str(CSRC / f) for f in ("bindings.cpp", "softmax.cu", "layernorm.cu")],
         extra_cuda_cflags=["-O3", "--use_fast_math"],
     )
 
@@ -22,3 +22,13 @@ def _ext():
 def softmax(x: torch.Tensor) -> torch.Tensor:
     """Return softmax of x over its last dimension."""
     return _ext().softmax(x)
+
+
+def layer_norm(
+    x: torch.Tensor,
+    weight: torch.Tensor | None = None,
+    bias: torch.Tensor | None = None,
+    eps: float = 1e-5,
+) -> torch.Tensor:
+    """Return LayerNorm of x over its last dimension."""
+    return _ext().layer_norm(x, weight, bias, eps)
