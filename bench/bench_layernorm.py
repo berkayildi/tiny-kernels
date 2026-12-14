@@ -33,7 +33,7 @@ def main():
         x = torch.randn(args.rows, n_cols, device="cuda", dtype=dtype)
         w = torch.randn(n_cols, device="cuda", dtype=dtype)
         b = torch.randn(n_cols, device="cuda", dtype=dtype)
-        ms = {name: do_bench(lambda f=f, x=x: f(x, w, b)) for name, f in impls.items()}
+        ms = {name: do_bench(lambda f=f, x=x, w=w, b=b: f(x, w, b)) for name, f in impls.items()}
         # The looped kernel for long rows reads the input three times. Weight and bias stay in L2.
         passes = 2 if n_cols <= MAX_FUSED_BLOCK else 4
         gbps = passes * x.numel() * x.element_size() / (ms["Triton"] * 1e-3) / 1e9
