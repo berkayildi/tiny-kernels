@@ -91,7 +91,3 @@ torch::Tensor softmax(torch::Tensor x) {
   C10_CUDA_KERNEL_LAUNCH_CHECK();
   return out;
 }
-
-PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
-  m.def("softmax", &softmax, "Row-wise softmax over the last dimension");
-}

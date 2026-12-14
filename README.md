@@ -13,7 +13,7 @@
 - Each kernel gets an Nsight Compute profile and a short note on its bottleneck.
 - The last phase adds an MLIR pass that fuses two ops.
 - Hardware: free Colab or Kaggle T4 GPUs.
-- Status: Phase 1, softmax, is done. 50 tests pass on a T4. Next: Phase 2, LayerNorm.
+- Status: Phase 1, softmax, is done. Phase 2, LayerNorm, has code and CPU tests. Next: the T4 run.
 
 ## Roadmap
 
