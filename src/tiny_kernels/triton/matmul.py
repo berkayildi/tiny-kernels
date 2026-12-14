@@ -25,7 +25,7 @@ CONFIGS = [
 def _matmul_kernel(
     c_ptr, a_ptr, b_ptr, M, N, K,
     stride_am, stride_ak, stride_bk, stride_bn, stride_cm, stride_cn,
-    IEEE: tl.constexpr, BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
+    UPCAST: tl.constexpr, BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
     GROUP_M: tl.constexpr,
 ):
     # Grouped order: GROUP_M row tiles in a row use each column tile of B while it is in L2.
@@ -40,21 +40,23 @@ def _matmul_kernel(
 
     rm = pid_m * BLOCK_M + tl.arange(0, BLOCK_M)
     rn = pid_n * BLOCK_N + tl.arange(0, BLOCK_N)
-    rk = tl.arange(0, BLOCK_K)
-    a_ptrs = a_ptr + rm[:, None].to(tl.int64) * stride_am + rk[None, :] * stride_ak
-    b_ptrs = b_ptr + rk[:, None] * stride_bk + rn[None, :].to(tl.int64) * stride_bn
+    rk = tl.arange(0, BLOCK_K).to(tl.int64)
+    a_rows = a_ptr + rm[:, None].to(tl.int64) * stride_am
+    b_cols = b_ptr + rn[None, :].to(tl.int64) * stride_bn
     acc = tl.zeros((BLOCK_M, BLOCK_N), dtype=tl.float32)
     for k in range(0, K, BLOCK_K):
-        k_mask = rk < K - k
+        # int64 offsets: a transposed input can have a K stride over 2^31 / BLOCK_K.
+        kk = k + rk
+        k_mask = kk < K
+        a_ptrs = a_rows + kk[None, :] * stride_ak
+        b_ptrs = b_cols + kk[:, None] * stride_bk
         a = tl.load(a_ptrs, mask=(rm[:, None] < M) & k_mask[None, :], other=0.0)
         b = tl.load(b_ptrs, mask=k_mask[:, None] & (rn[None, :] < N), other=0.0)
-        # fp32 inputs use exact fp32 products, as PyTorch does by default. fp16 uses tensor cores.
-        if IEEE:
-            acc = tl.dot(a, b, acc, input_precision="ieee")
+        # Exact fp32 products, as PyTorch does. Below sm_80, Triton has no tensor-core path.
+        if UPCAST:
+            acc = tl.dot(a.to(tl.float32), b.to(tl.float32), acc, input_precision="ieee")
         else:
             acc = tl.dot(a, b, acc)
-        a_ptrs += BLOCK_K * stride_ak
-        b_ptrs += BLOCK_K * stride_bk
 
     c_ptrs = c_ptr + rm[:, None].to(tl.int64) * stride_cm + rn[None, :] * stride_cn
     mask = (rm[:, None] < M) & (rn[None, :] < N)
@@ -86,15 +88,18 @@ def matmul(a: torch.Tensor, b: torch.Tensor) -> torch.Tensor:
     if k == 0:
         return c.zero_()
     args = (c, a, b, m, n, k, *a.stride(), *b.stride(), *c.stride())
-    ieee = a.dtype == torch.float32
+    # Below sm_80, tl.dot on fp16 falls back to FMA and spills registers. fp32 FMA is faster.
+    upcast = a.dtype == torch.float32 or (
+        a.is_cuda and torch.cuda.get_device_capability(a.device) < (8, 0)
+    )
     with torch.cuda.device(a.device) if a.is_cuda else nullcontext():
         if interpret:
             cfg = INTERPRET_CONFIG
             grid = (triton.cdiv(m, cfg["BLOCK_M"]) * triton.cdiv(n, cfg["BLOCK_N"]),)
-            _matmul_kernel[grid](*args, IEEE=ieee, **cfg)
+            _matmul_kernel[grid](*args, UPCAST=upcast, **cfg)
         else:
             def grid(meta):
                 return (triton.cdiv(m, meta["BLOCK_M"]) * triton.cdiv(n, meta["BLOCK_N"]),)
 
-            _matmul_autotuned[grid](*args, IEEE=ieee)
+            _matmul_autotuned[grid](*args, UPCAST=upcast)
     return c

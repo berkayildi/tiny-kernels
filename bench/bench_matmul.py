@@ -20,16 +20,20 @@ def main():
 
     impls = {"PyTorch": torch.matmul, "CUDA": tk_cuda.matmul, "Triton": tk_triton.matmul}
     print(f"GPU: {torch.cuda.get_device_name()}, dtype: {args.dtype}\n")
-    print("| Shape | " + " | ".join(f"{n} (ms)" for n in impls) + " | Triton TFLOPS | Speed-up |")
-    print("| --- " * (len(impls) + 3) + "|")
+    head = " | ".join(f"{n} (ms)" for n in impls)
+    print(f"| Shape | {head} | CUDA TFLOPS | Triton TFLOPS | Speed-up |")
+    print("| --- " * (len(impls) + 4) + "|")
     for n in args.sizes:
         a = torch.randn(n, n, device="cuda", dtype=dtype)
         b = torch.randn(n, n, device="cuda", dtype=dtype)
         ms = {name: do_bench(lambda f=f, a=a, b=b: f(a, b)) for name, f in impls.items()}
-        tflops = 2 * n**3 / (ms["Triton"] * 1e-3) / 1e12
+        tflops = {name: 2 * n**3 / (t * 1e-3) / 1e12 for name, t in ms.items()}
         speedup = ms["PyTorch"] / ms["Triton"]
         times = " | ".join(f"{t:.4f}" for t in ms.values())
-        print(f"| {n}x{n}x{n} | {times} | {tflops:.1f} | {speedup:.2f}x |")
+        print(
+            f"| {n}x{n}x{n} | {times} | {tflops['CUDA']:.1f} | {tflops['Triton']:.1f} "
+            f"| {speedup:.2f}x |"
+        )
 
 
 if __name__ == "__main__":

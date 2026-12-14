@@ -14,13 +14,15 @@ def main():
     args = parser.parse_args()
     a = torch.randn(args.size, args.size, device="cuda", dtype=torch.float16)
     b = torch.randn(args.size, args.size, device="cuda", dtype=torch.float16)
+    # fp16 runs the CUDA WMMA kernel, fp32 the CUDA SIMT kernel.
+    runs = [(tk_cuda.matmul, a, b), (tk_cuda.matmul, a.float(), b.float()), (tk_triton.matmul, a, b)]
     # The first round compiles and autotunes. ncu profiles only the range.
-    tk_cuda.matmul(a, b)
-    tk_triton.matmul(a, b)
+    for f, x, y in runs:
+        f(x, y)
     torch.cuda.synchronize()
     with torch.cuda.nvtx.range("profile"):
-        tk_cuda.matmul(a, b)
-        tk_triton.matmul(a, b)
+        for f, x, y in runs:
+            f(x, y)
     torch.cuda.synchronize()
 
 
