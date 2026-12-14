@@ -13,7 +13,7 @@
 - Each kernel gets an Nsight Compute profile and a short note on its bottleneck.
 - The last phase adds an MLIR pass that fuses two ops.
 - Hardware: free Colab or Kaggle T4 GPUs.
-- Status: Phase 2, LayerNorm, is done. 116 tests pass on a T4. Next: Phase 3, tiled matmul.
+- Status: Phase 3, tiled matmul, is done. 164 tests pass on a T4. Next: Phase 4, flash-attention.
 
 ## Roadmap
 
@@ -71,6 +71,21 @@ Results go here after each phase. GPU: Tesla T4 on Colab, 2026-12-14. Speed-up i
 | LayerNorm | fp32  | 4096x32768 | 6.5276       | 6.9096    | 8.5426      | 251         | 0.76x    |
 
 Profile and bottleneck notes: [docs/softmax.md](docs/softmax.md), [docs/layernorm.md](docs/layernorm.md). LayerNorm runs with weight and bias.
+
+Matmul is square, MxKxN. CUDA fp16 uses tensor cores with WMMA. Triton 3.8 has no tensor-core path on the T4, so it converts fp16 to fp32. Peak: 65 TFLOPS fp16 on tensor cores, 8.1 TFLOPS fp32.
+
+| dtype | Shape          | PyTorch (ms) | CUDA (ms) | Triton (ms) | CUDA TFLOPS | Triton TFLOPS | Speed-up |
+| ----- | -------------- | ------------ | --------- | ----------- | ----------- | ------------- | -------- |
+| fp16  | 512x512x512    | 0.0256       | 0.0944    | 0.0689      | 2.8         | 3.9           | 0.37x    |
+| fp16  | 1024x1024x1024 | 0.0605       | 0.4953    | 0.4897      | 4.3         | 4.4           | 0.12x    |
+| fp16  | 2048x2048x2048 | 0.5136       | 3.8641    | 3.8542      | 4.4         | 4.5           | 0.13x    |
+| fp16  | 4096x4096x4096 | 6.0734       | 32.4416   | 30.5804     | 4.2         | 4.5           | 0.20x    |
+| fp32  | 512x512x512    | 0.0952       | 0.1858    | 0.0677      | 1.4         | 4.0           | 1.41x    |
+| fp32  | 1024x1024x1024 | 0.4193       | 0.8292    | 0.5061      | 2.6         | 4.2           | 0.83x    |
+| fp32  | 2048x2048x2048 | 4.3757       | 7.9349    | 4.1831      | 2.2         | 4.1           | 1.05x    |
+| fp32  | 4096x4096x4096 | 34.9638      | 76.0948   | 33.1711     | 1.8         | 4.1           | 1.05x    |
+
+Matmul profile and T4 hardware note: [docs/matmul.md](docs/matmul.md).
 
 ## Licence
 
