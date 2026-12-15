@@ -2,7 +2,7 @@
 
 > GPU kernels for transformer ops in CUDA and Triton, benchmarked and profiled against PyTorch.
 
-- Last update: 2026-12-14
+- Last update: 2026-12-15
 
 ---
 
@@ -13,7 +13,7 @@
 - Each kernel gets an Nsight Compute profile and a short note on its bottleneck.
 - The last phase adds an MLIR pass that fuses two ops.
 - Hardware: free Colab or Kaggle T4 GPUs.
-- Status: Phase 3, tiled matmul, is done. 164 tests pass on a T4. Next: Phase 4, flash-attention.
+- Status: Phase 4, flash-attention forward, is done. 205 tests pass on a T4. Next: Phase 5, MLIR op fusion pass.
 
 ## Roadmap
 
@@ -86,6 +86,24 @@ Matmul is square, MxKxN. CUDA fp16 uses tensor cores with WMMA. Triton 3.8 has n
 | fp32  | 4096x4096x4096 | 34.9638      | 76.0948   | 33.1711     | 1.8         | 4.1           | 1.05x    |
 
 Matmul profile and T4 hardware note: [docs/matmul.md](docs/matmul.md).
+
+Attention is (batch 4, heads 8, seq, head_dim 64). Naive is PyTorch with the full score matrix. Speed-up is SDPA time divided by Triton time. SDPA and naive fp16 use tensor cores. Triton on the T4 does not.
+
+| Mask   | dtype | Seq len | SDPA (ms) | Naive (ms) | Triton (ms) | Triton TFLOPS | Speed-up |
+| ------ | ----- | ------- | --------- | ---------- | ----------- | ------------- | -------- |
+| Full   | fp16  | 512     | 0.2408    | 1.0998     | 1.6627      | 1.3           | 0.14x    |
+| Full   | fp16  | 1024    | 0.6545    | 4.3149     | 4.7270      | 1.8           | 0.14x    |
+| Full   | fp16  | 2048    | 2.7377    | 17.0118    | 18.8051     | 1.8           | 0.15x    |
+| Full   | fp16  | 4096    | 11.3533   | 65.9292    | 75.8084     | 1.8           | 0.15x    |
+| Causal | fp16  | 512     | 0.1934    | 1.4273     | 0.9369      | 1.1           | 0.21x    |
+| Causal | fp16  | 1024    | 0.3545    | 5.5902     | 3.5386      | 1.2           | 0.10x    |
+| Causal | fp16  | 2048    | 1.4649    | 22.4753    | 13.6052     | 1.3           | 0.11x    |
+| Causal | fp16  | 4096    | 6.0164    | 89.1403    | 53.8069     | 1.3           | 0.11x    |
+| Full   | fp32  | 512     | 1.1717    | 1.1574     | 1.3098      | 1.6           | 0.89x    |
+| Full   | fp32  | 1024    | 3.0966    | 4.9389     | 4.9970      | 1.7           | 0.62x    |
+| Full   | fp32  | 2048    | 12.3916   | 18.9268    | 19.9545     | 1.7           | 0.62x    |
+
+Attention profile and config sweep: [docs/attention.md](docs/attention.md).
 
 ## Licence
 
