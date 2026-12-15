@@ -13,7 +13,8 @@
 - Each kernel gets an Nsight Compute profile and a short note on its bottleneck.
 - The last phase adds an MLIR pass that fuses two ops.
 - Hardware: free Colab or Kaggle T4 GPUs.
-- Status: Phase 5, MLIR op fusion pass, is done. 3 lit tests pass in CI. Next: Phase 6, publish.
+- Status: Phase 5, MLIR op fusion pass, is done. 3 lit tests pass in CI.
+- Phase 6 adds speed-up charts to the results. Data is in `docs/results/`.
 
 ## Roadmap
 
@@ -39,6 +40,8 @@ Phase 5 is a pass in C++ and TableGen, not a kernel.
 | `tests/`                   | Tests that compare each kernel to PyTorch       |
 | `notebooks/`               | Colab and Kaggle notebooks that run the project |
 | `docs/`                    | Profiles, charts and notes for each kernel      |
+| `docs/results/`            | Benchmark results as CSV                        |
+| `docs/charts/`             | Speed-up charts made from the CSV files         |
 
 ## Setup
 
@@ -52,9 +55,14 @@ To build the MLIR pass and run its tests on macOS:
 3. Run `cmake -G Ninja -S mlir -B mlir/build -DMLIR_DIR="$(brew --prefix llvm)/lib/cmake/mlir" -DLLVM_EXTERNAL_LIT="$(which lit)"`.
 4. Run `cmake --build mlir/build --target check-tk`.
 
+To make the charts from the CSV files:
+
+1. Run `pip install "matplotlib>=3.8"`.
+2. Run `python bench/plot_results.py`.
+
 ## Results
 
-Results go here after each phase. GPU: Tesla T4 on Colab, 2026-12-14. Speed-up is PyTorch time divided by Triton time. The T4 peak memory bandwidth is 320 GB/s.
+Each chart shows the speed-up from the table below it. GPU: Tesla T4 on Colab, 2026-12-14. Speed-up is PyTorch time divided by Triton time. The T4 peak memory bandwidth is 320 GB/s.
 
 | Kernel    | dtype | Shape      | PyTorch (ms) | CUDA (ms) | Triton (ms) | Triton GB/s | Speed-up |
 | --------- | ----- | ---------- | ------------ | --------- | ----------- | ----------- | -------- |
@@ -79,6 +87,10 @@ Results go here after each phase. GPU: Tesla T4 on Colab, 2026-12-14. Speed-up i
 | LayerNorm | fp32  | 4096x16384 | 3.2694       | 3.3804    | 4.2111      | 255         | 0.78x    |
 | LayerNorm | fp32  | 4096x32768 | 6.5276       | 6.9096    | 8.5426      | 251         | 0.76x    |
 
+![Softmax speed-up](docs/charts/softmax.svg)
+
+![LayerNorm speed-up](docs/charts/layernorm.svg)
+
 Profile and bottleneck notes: [docs/softmax.md](docs/softmax.md), [docs/layernorm.md](docs/layernorm.md). LayerNorm runs with weight and bias.
 
 Matmul is square, MxKxN. CUDA fp16 uses tensor cores with WMMA. Triton 3.8 has no tensor-core path on the T4, so it converts fp16 to fp32. Peak: 65 TFLOPS fp16 on tensor cores, 8.1 TFLOPS fp32.
@@ -93,6 +105,8 @@ Matmul is square, MxKxN. CUDA fp16 uses tensor cores with WMMA. Triton 3.8 has n
 | fp32  | 1024x1024x1024 | 0.4193       | 0.8292    | 0.5061      | 2.6         | 4.2           | 0.83x    |
 | fp32  | 2048x2048x2048 | 4.3757       | 7.9349    | 4.1831      | 2.2         | 4.1           | 1.05x    |
 | fp32  | 4096x4096x4096 | 34.9638      | 76.0948   | 33.1711     | 1.8         | 4.1           | 1.05x    |
+
+![Matmul speed-up](docs/charts/matmul.svg)
 
 Matmul profile and T4 hardware note: [docs/matmul.md](docs/matmul.md).
 
@@ -111,6 +125,8 @@ Attention is (batch 4, heads 8, seq, head_dim 64). Naive is PyTorch with the ful
 | Full   | fp32  | 512     | 1.1717    | 1.1574     | 1.3098      | 1.6           | 0.89x    |
 | Full   | fp32  | 1024    | 3.0966    | 4.9389     | 4.9970      | 1.7           | 0.62x    |
 | Full   | fp32  | 2048    | 12.3916   | 18.9268    | 19.9545     | 1.7           | 0.62x    |
+
+![Attention speed-up](docs/charts/attention.svg)
 
 Attention profile and config sweep: [docs/attention.md](docs/attention.md).
 
