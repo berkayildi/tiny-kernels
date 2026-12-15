@@ -13,7 +13,7 @@
 - Each kernel gets an Nsight Compute profile and a short note on its bottleneck.
 - The last phase adds an MLIR pass that fuses two ops.
 - Hardware: free Colab or Kaggle T4 GPUs.
-- Status: Phase 4, flash-attention forward, is done. 205 tests pass on a T4. Next: Phase 5, MLIR op fusion pass.
+- Status: Phase 5, MLIR op fusion pass, is done. 3 lit tests pass in CI. Next: Phase 6, publish.
 
 ## Roadmap
 
@@ -24,6 +24,8 @@
 | 3     | Matmul, tiled        | Yes  | Yes    | Yes     |
 | 4     | Flash-attention, fwd | No   | Yes    | Yes     |
 | 5     | MLIR op fusion pass  | n/a  | n/a    | n/a     |
+
+Phase 5 is a pass in C++ and TableGen, not a kernel.
 
 ## Layout
 
@@ -42,6 +44,13 @@
 
 1. Open `notebooks/t4.ipynb` in Colab or Kaggle with a T4 GPU.
 2. Run all cells. The notebook clones the repo, installs it, runs the tests, the benchmark and the profile.
+
+To build the MLIR pass and run its tests on macOS:
+
+1. Run `brew install llvm cmake ninja`.
+2. Run `pip install lit`.
+3. Run `cmake -G Ninja -S mlir -B mlir/build -DMLIR_DIR="$(brew --prefix llvm)/lib/cmake/mlir" -DLLVM_EXTERNAL_LIT="$(which lit)"`.
+4. Run `cmake --build mlir/build --target check-tk`.
 
 ## Results
 
@@ -104,6 +113,8 @@ Attention is (batch 4, heads 8, seq, head_dim 64). Naive is PyTorch with the ful
 | Full   | fp32  | 2048    | 12.3916   | 18.9268    | 19.9545     | 1.7           | 0.62x    |
 
 Attention profile and config sweep: [docs/attention.md](docs/attention.md).
+
+The MLIR pass fuses `tk.matmul` and `tk.relu` into `tk.matmul_relu`. Design and tests: [docs/mlir.md](docs/mlir.md).
 
 ## Licence
 

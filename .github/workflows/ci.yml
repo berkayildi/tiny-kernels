@@ -23,3 +23,21 @@ jobs:
         run: ruff check .
       - name: Test on the Triton CPU interpreter
         run: pytest -q
+
+  mlir:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install LLVM with MLIR, CMake, Ninja and lit
+        run: |
+          brew install llvm cmake ninja
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install lit
+      - name: Configure
+        run: >
+          cmake -G Ninja -S mlir -B mlir/build
+          -DCMAKE_BUILD_TYPE=Release
+          -DMLIR_DIR="$(brew --prefix llvm)/lib/cmake/mlir"
+          -DLLVM_EXTERNAL_LIT="$RUNNER_TEMP/venv/bin/lit"
+      - name: Build tk-opt and run the lit tests
+        run: cmake --build mlir/build --target check-tk
